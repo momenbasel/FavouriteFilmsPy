@@ -1,129 +1,149 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Fresh Tomatoes!</title>
-
-    <!-- Bootstrap 3 -->
-    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap-theme.min.css">
-    <script src="http://code.jquery.com/jquery-1.10.1.min.js"></script>
-    <script src="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/js/bootstrap.min.js"></script>
-    <style type="text/css" media="screen">
-        body {
-            padding-top: 80px;
-        }
-        #trailer .modal-dialog {
-            margin-top: 200px;
-            width: 640px;
-            height: 480px;
-        }
-        .hanging-close {
-            position: absolute;
-            top: -12px;
-            right: -12px;
-            z-index: 9001;
-        }
-        #trailer-video {
-            width: 100%;
-            height: 100%;
-        }
-        .movie-tile {
-            margin-bottom: 20px;
-            padding-top: 20px;
-        }
-        .movie-tile:hover {
-            background-color: #EEE;
-            cursor: pointer;
-        }
-        .scale-media {
-            padding-bottom: 56.25%;
-            position: relative;
-        }
-        .scale-media iframe {
-            border: none;
-            height: 100%;
-            position: absolute;
-            width: 100%;
-            left: 0;
-            top: 0;
-            background-color: white;
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fresh Tomatoes | Favourite films</title>
+    <style>
+        :root { --ink: #23201e; --muted: #625c53; --accent: #a73222; --rule: #cec7b9; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: #f9f6ef; color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+        main { max-width: 76rem; margin: auto; padding: 2rem clamp(1.2rem, 4vw, 3rem); }
+        header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--ink); padding-bottom: 1.5rem; }
+        .brand, .number { font: bold .85rem ui-monospace, monospace; color: var(--accent); }
+        h1, h2 { font-family: Georgia, serif; line-height: 1.1; font-weight: normal; overflow-wrap: anywhere; }
+        h1 { margin: .4rem 0 0; font-size: clamp(2.4rem, 6vw, 4.5rem); }
+        h2 { font-size: 1.75rem; margin: .75rem 0 0; }
+        p { color: var(--muted); margin: .65rem 0 1.5rem; overflow-wrap: anywhere; }
+        label { display: block; font-size: .9rem; margin-bottom: .35rem; }
+        #filter { width: min(100%, 20rem); }
+        input { width: 100%; padding: .7rem; border: 1px solid var(--muted); border-radius: .3rem; background: white; font: inherit; }
+        button, a { cursor: pointer; color: var(--accent); font: inherit; font-weight: 600; text-underline-offset: .25em; }
+        button { padding: .6rem 1rem; border-radius: .3rem; border: 1px solid currentColor; background: transparent; }
+        :focus-visible { outline: 3px solid #134f75; outline-offset: 4px; }
+        #count { font-size: .9rem; font-variant-numeric: tabular-nums; }
+        .films { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 2rem 1.5rem; margin-top: 1.5rem; }
+        .movie-tile { display: flex; flex-direction: column; min-width: 0; max-width: 23rem; }
+        .poster { display: grid; place-items: center; position: relative; aspect-ratio: 2/3; background: #e8e2d6; border-radius: .35rem; overflow: hidden; }
+        .poster img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+        .poster span { color: var(--muted); font: italic 4rem Georgia, serif; }
+        .number { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1rem; }
+        .watch { margin-top: auto; padding: .7rem 1rem; text-decoration: none; background: var(--accent); color: white; border-radius: .3rem; text-align: center; }
+        .watch:hover { background: #852819; }
+        dialog { width: min(94vw, 56rem); border: none; padding: 1rem; border-radius: .5rem; color: var(--ink); }
+        dialog::backdrop { background: rgb(0 0 0 / 80%); }
+        dialog form { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+        dialog h2 { margin: 0; min-width: 0; }
+        iframe { display: block; border: 0; width: 100%; aspect-ratio: 16/9; margin: 1rem 0; background: black; }
+        @media (max-width: 34rem) {
+            .films { justify-items: center; }
+            .movie-tile { width: 100%; }
+            #filter { width: 100%; }
         }
     </style>
-    <script type="text/javascript" charset="utf-8">
-        // Pause the video when the modal is closed
-        $(document).on('click', '.hanging-close, .modal-backdrop, .modal', function (event) {
-            // Remove the src so the player itself gets removed, as this is the only
-            // reliable way to ensure the video stops playing in IE
-            $("#trailer-video-container").empty();
-        });
-        // Start playing the video whenever the trailer modal is opened
-        $(document).on('click', '.movie-tile', function (event) {
-            var trailerYouTubeId = $(this).attr('data-trailer-youtube-id')
-            var sourceUrl = 'http://www.youtube.com/embed/' + trailerYouTubeId + '?autoplay=1&html5=1';
-            $("#trailer-video-container").empty().append($("<iframe></iframe>", {
-              'id': 'trailer-video',
-              'type': 'text-html',
-              'src': sourceUrl,
-              'frameborder': 0
-            }));
-        });
-        // Animate in the movies when the page loads
-        $(document).ready(function () {
-          $('.movie-tile').hide().first().show("fast", function showNext() {
-            $(this).next("div").show("fast", showNext);
-          });
-        });
-    </script>
 </head>
-
-  <body>
-    <!-- Trailer Video Modal -->
-    <div class="modal" id="trailer">
-      <div class="modal-dialog">
-        <div class="modal-content">
-          <a href="#" class="hanging-close" data-dismiss="modal" aria-hidden="true">
-            <img src="https://lh5.ggpht.com/v4-628SilF0HtHuHdu5EzxD7WRqOrrTIDi_MhEG6_qkNtUK5Wg7KPkofp_VJoF7RS2LhxwEFCO1ICHZlc-o_=s0#w=24&h=24"/>
-          </a>
-          <div class="scale-media" id="trailer-video-container">
-          </div>
+<body>
+    <main>
+        <header>
+            <div><span class="brand">FRESH TOMATOES</span><h1>Favourite films</h1></div>
+            <div id="filter" hidden>
+                <label for="query">Search titles and storylines</label>
+                <input type="search" id="query" aria-controls="films">
+            </div>
+        </header>
+        <p id="count" role="status"></p>
+        <div class="films" id="films">
+            <article class="movie-tile">
+                <div class="poster" aria-hidden="true"><span>01</span><img src="https://www.gstatic.com/tv/thumb/movieposters/17420/p17420_p_v8_ab.jpg" alt="" loading="lazy"></div>
+                <span class="number">FILM 01</span>
+                <h2>Toy Story</h2>
+                <p>A boy’s toys come to life when he leaves the room.</p>
+                <a class="watch" data-video="KYz2wyBy3kc" href="https://www.youtube.com/watch?v=KYz2wyBy3kc" aria-label="Watch trailer for Toy Story">Watch trailer</a>
+            </article>
+            <article class="movie-tile">
+                <div class="poster" aria-hidden="true"><span>02</span><img src="https://s3.foxmovies.com/foxmovies/production/films/18/images/posters/251-asset-page.jpg" alt="" loading="lazy"></div>
+                <span class="number">FILM 02</span>
+                <h2>Avatar</h2>
+                <p>A Marine visits an alien world and must choose where his loyalties lie.</p>
+                <a class="watch" data-video="5PSNL1qE6VY" href="https://www.youtube.com/watch?v=5PSNL1qE6VY" aria-label="Watch trailer for Avatar">Watch trailer</a>
+            </article>
+            <article class="movie-tile">
+                <div class="poster" aria-hidden="true"><span>03</span><img src="https://images-na.ssl-images-amazon.com/images/M/MV5BZTRmNjQ1ZDYtNDgzMy00OGE0LWE4N2YtNTkzNWQ5ZDhlNGJmL2ltYWdlL2ltYWdlXkEyXkFqcGdeQXVyNjU0OTQ0OTY@._V1_UY268_CR3,0,182,268_AL_.jpg" alt="" loading="lazy"></div>
+                <span class="number">FILM 03</span>
+                <h2>The Godfather</h2>
+                <p>The aging patriarch of an organized crime dynasty transfers control of his clandestine empire to his reluctant son.</p>
+                <a class="watch" data-video="sY1S34973zA" href="https://www.youtube.com/watch?v=sY1S34973zA" aria-label="Watch trailer for The Godfather">Watch trailer</a>
+            </article>
+            <article class="movie-tile">
+                <div class="poster" aria-hidden="true"><span>04</span><img src="https://images-na.ssl-images-amazon.com/images/M/MV5BMDliOTIzNmUtOTllOC00NDU3LWFiNjYtMGM0NDc1YTMxNjYxXkEyXkFqcGdeQXVyNTM3NzExMDQ@._V1_SY1000_CR0,0,699,1000_AL_.jpg" alt="" loading="lazy"></div>
+                <span class="number">FILM 04</span>
+                <h2>Big Hero 6</h2>
+                <p>The special bond that develops between plus-sized inflatable robot Baymax, and prodigy Hiro Hamada, who team up with a group of friends to form a band of high-tech heroes.</p>
+                <a class="watch" data-video="rD5OA6sQ97M" href="https://www.youtube.com/watch?v=rD5OA6sQ97M" aria-label="Watch trailer for Big Hero 6">Watch trailer</a>
+            </article>
         </div>
-      </div>
-    </div>
+        <button id="clear" hidden>Clear search</button>
+    </main>
+    <dialog aria-labelledby="trailer-title">
+        <form method="dialog">
+            <h2 id="trailer-title">Trailer</h2>
+            <button autofocus>Close</button>
+        </form>
+        <iframe title="Film trailer" allowfullscreen></iframe>
+        <a target="_blank" rel="noopener">Open on YouTube</a>
+    </dialog>
+    <script>
+        const films = Array.from(document.querySelectorAll('.movie-tile'));
+        const query = document.getElementById('query');
+        const clear = document.getElementById('clear');
+        const count = document.getElementById('count');
+        document.getElementById('filter').hidden = !films.length;
 
-    <!-- Main Page Content -->
-    <div class="container">
-      <div class="navbar navbar-inverse navbar-fixed-top" role="navigation">
-        <div class="container">
-          <div class="navbar-header">
-            <a class="navbar-brand" href="#">Fresh Tomatoes Movie Trailers</a>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="container">
-      
-<div class="col-md-6 col-lg-4 movie-tile text-center" data-trailer-youtube-id="KYz2wyBy3kc" data-toggle="modal" data-target="#trailer">
-    <img src="http://www.gstatic.com/tv/thumb/movieposters/17420/p17420_p_v8_ab.jpg" width="220" height="342">
-    <h2>Toy story</h2>
-</div>
+        function filterFilms() {
+            const term = query.value.trim().toLowerCase();
+            let matches = 0;
+            for (const film of films) {
+                const text = film.querySelector('h2').textContent + ' ' + film.querySelector('p').textContent;
+                film.hidden = !text.toLowerCase().includes(term);
+                if (!film.hidden) matches++;
+            }
+            clear.hidden = !term;
+            count.textContent = matches ? matches + ' of ' + films.length + (films.length === 1 ? ' film' : ' films')
+                : films.length ? 'No films match your search.' : 'No films in this collection.';
+        }
 
-<div class="col-md-6 col-lg-4 movie-tile text-center" data-trailer-youtube-id="5PSNL1qE6VY" data-toggle="modal" data-target="#trailer">
-    <img src="http://s3.foxmovies.com/foxmovies/production/films/18/images/posters/251-asset-page.jpg" width="220" height="342">
-    <h2>Avatar</h2>
-</div>
+        query.addEventListener('input', filterFilms);
+        clear.addEventListener('click', () => {
+            query.value = '';
+            filterFilms();
+            query.focus();
+        });
+        filterFilms();
 
-<div class="col-md-6 col-lg-4 movie-tile text-center" data-trailer-youtube-id="sY1S34973zA" data-toggle="modal" data-target="#trailer">
-    <img src="https://images-na.ssl-images-amazon.com/images/M/MV5BZTRmNjQ1ZDYtNDgzMy00OGE0LWE4N2YtNTkzNWQ5ZDhlNGJmL2ltYWdlL2ltYWdlXkEyXkFqcGdeQXVyNjU0OTQ0OTY@._V1_UY268_CR3,0,182,268_AL_.jpg" width="220" height="342">
-    <h2>the god father</h2>
-</div>
+        for (const image of document.querySelectorAll('.poster img')) {
+            if (image.complete && !image.naturalWidth) image.remove();
+            else image.addEventListener('error', () => image.remove(), { once: true });
+        }
 
-<div class="col-md-6 col-lg-4 movie-tile text-center" data-trailer-youtube-id="rD5OA6sQ97M" data-toggle="modal" data-target="#trailer">
-    <img src="https://images-na.ssl-images-amazon.com/images/M/MV5BMDliOTIzNmUtOTllOC00NDU3LWFiNjYtMGM0NDc1YTMxNjYxXkEyXkFqcGdeQXVyNTM3NzExMDQ@._V1_SY1000_CR0,0,699,1000_AL_.jpg" width="220" height="342">
-    <h2>Big Hero 6</h2>
-</div>
-
-    </div>
-  </body>
+        const dialog = document.querySelector('dialog');
+        const player = dialog.querySelector('iframe');
+        if (typeof dialog.showModal === 'function') {
+            for (const link of document.querySelectorAll('.watch')) {
+                link.setAttribute('aria-haspopup', 'dialog');
+                link.addEventListener('click', event => {
+                    if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+                    event.preventDefault();
+                    const title = link.closest('article').querySelector('h2').textContent;
+                    dialog.querySelector('h2').textContent = title;
+                    dialog.querySelector('a').href = link.href;
+                    player.title = title + ' trailer';
+                    player.src = 'https://www.youtube-nocookie.com/embed/' + link.dataset.video;
+                    dialog.showModal();
+                });
+            }
+            dialog.addEventListener('close', () => player.removeAttribute('src'));
+        }
+    </script>
+</body>
 </html>

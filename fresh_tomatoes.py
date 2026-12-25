@@ -1,167 +1,189 @@
-import webbrowser
-import os
 import re
+import webbrowser
+from html import escape
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 
-# Styles and scripting for the page
-main_page_head = '''
-<!DOCTYPE html>
+main_page = '''<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Fresh Tomatoes!</title>
-
-    <!-- Bootstrap 3 -->
-    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap-theme.min.css">
-    <script src="http://code.jquery.com/jquery-1.10.1.min.js"></script>
-    <script src="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/js/bootstrap.min.js"></script>
-    <style type="text/css" media="screen">
-        body {
-            padding-top: 80px;
-        }
-        #trailer .modal-dialog {
-            margin-top: 200px;
-            width: 640px;
-            height: 480px;
-        }
-        .hanging-close {
-            position: absolute;
-            top: -12px;
-            right: -12px;
-            z-index: 9001;
-        }
-        #trailer-video {
-            width: 100%;
-            height: 100%;
-        }
-        .movie-tile {
-            margin-bottom: 20px;
-            padding-top: 20px;
-        }
-        .movie-tile:hover {
-            background-color: #EEE;
-            cursor: pointer;
-        }
-        .scale-media {
-            padding-bottom: 56.25%;
-            position: relative;
-        }
-        .scale-media iframe {
-            border: none;
-            height: 100%;
-            position: absolute;
-            width: 100%;
-            left: 0;
-            top: 0;
-            background-color: white;
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fresh Tomatoes | Favourite films</title>
+    <style>
+        :root { --ink: #23201e; --muted: #625c53; --accent: #a73222; --rule: #cec7b9; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: #f9f6ef; color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+        main { max-width: 76rem; margin: auto; padding: 2rem clamp(1.2rem, 4vw, 3rem); }
+        header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--ink); padding-bottom: 1.5rem; }
+        .brand, .number { font: bold .85rem ui-monospace, monospace; color: var(--accent); }
+        h1, h2 { font-family: Georgia, serif; line-height: 1.1; font-weight: normal; overflow-wrap: anywhere; }
+        h1 { margin: .4rem 0 0; font-size: clamp(2.4rem, 6vw, 4.5rem); }
+        h2 { font-size: 1.75rem; margin: .75rem 0 0; }
+        p { color: var(--muted); margin: .65rem 0 1.5rem; overflow-wrap: anywhere; }
+        label { display: block; font-size: .9rem; margin-bottom: .35rem; }
+        #filter { width: min(100%, 20rem); }
+        input { width: 100%; padding: .7rem; border: 1px solid var(--muted); border-radius: .3rem; background: white; font: inherit; }
+        button, a { cursor: pointer; color: var(--accent); font: inherit; font-weight: 600; text-underline-offset: .25em; }
+        button { padding: .6rem 1rem; border-radius: .3rem; border: 1px solid currentColor; background: transparent; }
+        :focus-visible { outline: 3px solid #134f75; outline-offset: 4px; }
+        #count { font-size: .9rem; font-variant-numeric: tabular-nums; }
+        .films { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 2rem 1.5rem; margin-top: 1.5rem; }
+        .movie-tile { display: flex; flex-direction: column; min-width: 0; max-width: 23rem; }
+        .poster { display: grid; place-items: center; position: relative; aspect-ratio: 2/3; background: #e8e2d6; border-radius: .35rem; overflow: hidden; }
+        .poster img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+        .poster span { color: var(--muted); font: italic 4rem Georgia, serif; }
+        .number { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1rem; }
+        .watch { margin-top: auto; padding: .7rem 1rem; text-decoration: none; background: var(--accent); color: white; border-radius: .3rem; text-align: center; }
+        .watch:hover { background: #852819; }
+        dialog { width: min(94vw, 56rem); border: none; padding: 1rem; border-radius: .5rem; color: var(--ink); }
+        dialog::backdrop { background: rgb(0 0 0 / 80%); }
+        dialog form { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+        dialog h2 { margin: 0; min-width: 0; }
+        iframe { display: block; border: 0; width: 100%; aspect-ratio: 16/9; margin: 1rem 0; background: black; }
+        @media (max-width: 34rem) {
+            .films { justify-items: center; }
+            .movie-tile { width: 100%; }
+            #filter { width: 100%; }
         }
     </style>
-    <script type="text/javascript" charset="utf-8">
-        // Pause the video when the modal is closed
-        $(document).on('click', '.hanging-close, .modal-backdrop, .modal', function (event) {
-            // Remove the src so the player itself gets removed, as this is the only
-            // reliable way to ensure the video stops playing in IE
-            $("#trailer-video-container").empty();
-        });
-        // Start playing the video whenever the trailer modal is opened
-        $(document).on('click', '.movie-tile', function (event) {
-            var trailerYouTubeId = $(this).attr('data-trailer-youtube-id')
-            var sourceUrl = 'http://www.youtube.com/embed/' + trailerYouTubeId + '?autoplay=1&html5=1';
-            $("#trailer-video-container").empty().append($("<iframe></iframe>", {
-              'id': 'trailer-video',
-              'type': 'text-html',
-              'src': sourceUrl,
-              'frameborder': 0
-            }));
-        });
-        // Animate in the movies when the page loads
-        $(document).ready(function () {
-          $('.movie-tile').hide().first().show("fast", function showNext() {
-            $(this).next("div").show("fast", showNext);
-          });
-        });
-    </script>
 </head>
-'''
-
-
-# The main page layout and title bar
-main_page_content = '''
-  <body>
-    <!-- Trailer Video Modal -->
-    <div class="modal" id="trailer">
-      <div class="modal-dialog">
-        <div class="modal-content">
-          <a href="#" class="hanging-close" data-dismiss="modal" aria-hidden="true">
-            <img src="https://lh5.ggpht.com/v4-628SilF0HtHuHdu5EzxD7WRqOrrTIDi_MhEG6_qkNtUK5Wg7KPkofp_VJoF7RS2LhxwEFCO1ICHZlc-o_=s0#w=24&h=24"/>
-          </a>
-          <div class="scale-media" id="trailer-video-container">
-          </div>
+<body>
+    <main>
+        <header>
+            <div><span class="brand">FRESH TOMATOES</span><h1>Favourite films</h1></div>
+            <div id="filter" hidden>
+                <label for="query">Search titles and storylines</label>
+                <input type="search" id="query" aria-controls="films">
+            </div>
+        </header>
+        <p id="count" role="status"></p>
+        <div class="films" id="films">
+{movie_tiles}
         </div>
-      </div>
-    </div>
+        <button id="clear" hidden>Clear search</button>
+    </main>
+    <dialog aria-labelledby="trailer-title">
+        <form method="dialog">
+            <h2 id="trailer-title">Trailer</h2>
+            <button autofocus>Close</button>
+        </form>
+        <iframe title="Film trailer" allowfullscreen></iframe>
+        <a target="_blank" rel="noopener">Open on YouTube</a>
+    </dialog>
+    <script>
+        const films = Array.from(document.querySelectorAll('.movie-tile'));
+        const query = document.getElementById('query');
+        const clear = document.getElementById('clear');
+        const count = document.getElementById('count');
+        document.getElementById('filter').hidden = !films.length;
 
-    <!-- Main Page Content -->
-    <div class="container">
-      <div class="navbar navbar-inverse navbar-fixed-top" role="navigation">
-        <div class="container">
-          <div class="navbar-header">
-            <a class="navbar-brand" href="#">Fresh Tomatoes Movie Trailers</a>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="container">
-      {movie_tiles}
-    </div>
-  </body>
+        function filterFilms() {
+            const term = query.value.trim().toLowerCase();
+            let matches = 0;
+            for (const film of films) {
+                const text = film.querySelector('h2').textContent + ' ' + film.querySelector('p').textContent;
+                film.hidden = !text.toLowerCase().includes(term);
+                if (!film.hidden) matches++;
+            }
+            clear.hidden = !term;
+            count.textContent = matches ? matches + ' of ' + films.length + (films.length === 1 ? ' film' : ' films')
+                : films.length ? 'No films match your search.' : 'No films in this collection.';
+        }
+
+        query.addEventListener('input', filterFilms);
+        clear.addEventListener('click', () => {
+            query.value = '';
+            filterFilms();
+            query.focus();
+        });
+        filterFilms();
+
+        for (const image of document.querySelectorAll('.poster img')) {
+            if (image.complete && !image.naturalWidth) image.remove();
+            else image.addEventListener('error', () => image.remove(), { once: true });
+        }
+
+        const dialog = document.querySelector('dialog');
+        const player = dialog.querySelector('iframe');
+        if (typeof dialog.showModal === 'function') {
+            for (const link of document.querySelectorAll('.watch')) {
+                link.setAttribute('aria-haspopup', 'dialog');
+                link.addEventListener('click', event => {
+                    if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+                    event.preventDefault();
+                    const title = link.closest('article').querySelector('h2').textContent;
+                    dialog.querySelector('h2').textContent = title;
+                    dialog.querySelector('a').href = link.href;
+                    player.title = title + ' trailer';
+                    player.src = 'https://www.youtube-nocookie.com/embed/' + link.dataset.video;
+                    dialog.showModal();
+                });
+            }
+            dialog.addEventListener('close', () => player.removeAttribute('src'));
+        }
+    </script>
+</body>
 </html>
 '''
 
 
-# A single movie entry html template
-movie_tile_content = '''
-<div class="col-md-6 col-lg-4 movie-tile text-center" data-trailer-youtube-id="{trailer_youtube_id}" data-toggle="modal" data-target="#trailer">
-    <img src="{poster_image_url}" width="220" height="342">
-    <h2>{movie_title}</h2>
-</div>
-'''
+def youtube_id(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if parts.scheme not in ('http', 'https'):
+        return None
+    if parts.hostname == 'youtu.be':
+        video = parts.path.lstrip('/')
+    elif parts.hostname in ('youtube.com', 'www.youtube.com', 'm.youtube.com'):
+        if parts.path == '/watch':
+            video = parse_qs(parts.query).get('v', [''])[0]
+        elif parts.path.startswith(('/embed/', '/shorts/')):
+            video = parts.path.split('/', 2)[2]
+        else:
+            return None
+    else:
+        return None
+    return video if re.fullmatch(r'[A-Za-z0-9_-]{11}', video) else None
 
 
 def create_movie_tiles_content(movies):
-    # The HTML content for this section of the page
-    content = ''
-    for movie in movies:
-        # Extract the youtube ID from the url
-        youtube_id_match = re.search(
-            r'(?<=v=)[^&#]+', movie.trailer_youtube_url)
-        youtube_id_match = youtube_id_match or re.search(
-            r'(?<=be/)[^&#]+', movie.trailer_youtube_url)
-        trailer_youtube_id = (youtube_id_match.group(0) if youtube_id_match
-                              else None)
+    tiles = []
+    for index, movie in enumerate(movies, 1):
+        title = escape(movie.title)
+        storyline = escape(movie.storyline)
+        image = ''
+        if movie.poster_image_url.startswith('https://'):
+            image = f'<img src="{escape(movie.poster_image_url)}" alt="" loading="lazy">'
+        video = youtube_id(movie.trailer_youtube_url)
+        if video:
+            action = (
+                f'<a class="watch" data-video="{video}" href="https://www.youtube.com/watch?v={video}" '
+                f'aria-label="Watch trailer for {title}">Watch trailer</a>'
+            )
+        else:
+            action = '<span>Trailer unavailable</span>'
+        tiles.append(f'''            <article class="movie-tile">
+                <div class="poster" aria-hidden="true"><span>{index:02}</span>{image}</div>
+                <span class="number">FILM {index:02}</span>
+                <h2>{title}</h2>
+                <p>{storyline}</p>
+                {action}
+            </article>''')
+    return '\n'.join(tiles)
 
-        # Append the tile for the movie with its content filled in
-        content += movie_tile_content.format(
-            movie_title=movie.title,
-            poster_image_url=movie.poster_image_url,
-            trailer_youtube_id=trailer_youtube_id
-        )
-    return content
+
+def build_movies_page(movies, output='fresh_tomatoes.html'):
+    path = Path(output)
+    page = main_page.replace('{movie_tiles}', create_movie_tiles_content(movies))
+    path.write_text(page, encoding='utf-8')
+    return path.resolve()
 
 
 def open_movies_page(movies):
-    # Create or overwrite the output file
-    output_file = open('fresh_tomatoes.html', 'w')
-
-    # Replace the movie tiles placeholder generated content
-    rendered_content = main_page_content.format(
-        movie_tiles=create_movie_tiles_content(movies))
-
-    # Output the file
-    output_file.write(main_page_head + rendered_content)
-    output_file.close()
-
-    # open the output file in the browser (in a new tab, if possible)
-    url = os.path.abspath(output_file.name)
-    webbrowser.open('file://' + url, new=2)
+    path = build_movies_page(movies)
+    webbrowser.open(path.as_uri(), new=2)
